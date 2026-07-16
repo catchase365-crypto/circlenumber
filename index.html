@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>意志圆盘 - 🍉 西瓜切片置换版</title>
+    <style>
+        :root {
+            --primary: #10b981;
+            --glass-bg: rgba(10, 15, 20, 0.5);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-main: #ecfdf5;
+            --text-muted: #a7f3d0;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            touch-action: none; /* 禁用默认的页面滑动缩放 */
+            user-select: none;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #000;
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Fully adaptive liquid frosted theme - 5 circles */
+        .liquid-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1;
+            overflow: hidden;
+            background: #050505;
+        }
+
+        .lq-circle {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.6;
+            animation: drift 25s infinite ease-in-out alternate;
+            width: max(45vw, 45vh);
+            height: max(45vw, 45vh);
+            transform-origin: center;
+        }
+
+        .c-emerald { background: #10b981; top: -10%; left: -10%; animation-delay: 0s; }
+        .c-violet { background: #8b5cf6; top: 20%; right: -15%; animation-delay: -5s; }
+        .c-seablue { background: #0ea5e9; bottom: -20%; left: 10%; animation-delay: -10s; }
+        .c-magenta { background: #d946ef; bottom: 10%; right: 10%; animation-delay: -15s; width: max(35vw, 35vh); height: max(35vw, 35vh); }
+        .c-orange { background: #f59e0b; top: 40%; left: 40%; animation-delay: -7s; width: max(30vw, 30vh); height: max(30vw, 30vh); opacity: 0.4;}
+
+        @keyframes drift {
+            0% { transform: translate(0, 0) scale(1) rotate(0deg); }
+            50% { transform: translate(10%, 15%) scale(1.1) rotate(45deg); }
+            100% { transform: translate(-5%, 5%) scale(0.95) rotate(-20deg); }
+        }
+
+        /* Glass Panel */
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid var(--glass-border);
+            border-radius: 32px;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            z-index: 10;
+            width: 92%;
+            max-width: 420px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .header h1 {
+            font-size: 22px;
+            font-weight: 800;
+            letter-spacing: 2px;
+            background: linear-gradient(135deg, #6ee7b7, #10b981);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 12px;
+        }
+
+        /* 目标西瓜盘 */
+        .target-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: rgba(0,0,0,0.2);
+            border-radius: 20px;
+            padding: 12px;
+            border: 1px solid rgba(255,255,255,0.05);
+            margin-bottom: 24px;
+        }
+        .target-label {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+        #target-svg {
+            width: 100px;
+            height: 100px;
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3));
+        }
+
+        /* 交互主西瓜盘 */
+        .main-container {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            margin-bottom: 20px;
+            border-radius: 50%;
+            box-shadow: 0 0 40px rgba(16, 185, 129, 0.1);
+        }
+
+        #main-svg {
+            width: 100%;
+            height: 100%;
+            filter: drop-shadow(0 8px 16px rgba(0,0,0,0.5));
+        }
+
+        /* 选中态切片高亮 */
+        .slice-highlight {
+            transition: all 0.2s ease;
+        }
+        .slice-active {
+            filter: brightness(1.3) contrast(1.1);
+            transform: scale(1.03);
+        }
+
+        /* 触摸轨迹层 */
+        #touch-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none; /* 让事件穿透到下层 */
+            z-index: 9999;
+        }
+
+        .btn-restart {
+            width: 100%;
+            padding: 14px;
+            border-radius: 16px;
+            border: none;
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);
+            transition: transform 0.1s, filter 0.2s;
+        }
+        .btn-restart:active {
+            transform: scale(0.96);
+            filter: brightness(0.9);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="liquid-bg">
+        <div class="lq-circle c-emerald"></div>
+        <div class="lq-circle c-violet"></div>
+        <div class="lq-circle c-seablue"></div>
+        <div class="lq-circle c-magenta"></div>
+        <div class="lq-circle c-orange"></div>
+    </div>
+
+    <canvas id="touch-canvas"></canvas>
+
+    <div class="glass-panel">
+        <div class="header">
+            <h1>意志圆盘</h1>
+        </div>
+
+        <div class="target-container">
+            <div class="target-label">标准图案 (目标)</div>
+            <div id="target-svg"></div>
+        </div>
+
+        <div class="main-container" id="interaction-zone">
+            <div id="main-svg"></div>
+        </div>
+
+        <button class="btn-restart" onclick="initGame()">换一套新密码</button>
+    </div>
+
+    <script>
+        // --- Web Audio API 声音系统 ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playTone(freq, type, duration, vol = 0.1) {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            
+            gainNode.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function playTap() { playTone(800, 'sine', 0.05, 0.05); }
+        function playSwap() { 
+            playTone(400, 'triangle', 0.1, 0.1); 
+            setTimeout(() => playTone(600, 'triangle', 0.15, 0.1), 50);
+        }
+        function playWin() {
+            [523.25, 659.25, 783.99, 1046.50].forEach((f, i) => {
+                setTimeout(() => playTone(f, 'sine', 0.3, 0.15), i * 100);
+            });
+        }
+
+        // --- 核心游戏逻辑 ---
+        let targetState = [];
+        let currentState = [];
+        const NUM_SLICES = 6;
+
+        // 生成西瓜切片 SVG 代码
+        // 每个切片占 60 度。我们绘制 0 到 60 度的图形，然后在外部组装并旋转 (i * 60 - 90) 度。
+        // -90 是为了让第一块 (index 0) 处于正上方 (12点钟方向)
+        function generateWatermelonDisk(stateArray, isInteractive = false) {
+            let defs = `
+                <defs>
+                    <radialGradient id="fleshGrad" cx="50%" cy="50%" r="100%">
+                        <stop offset="0%" stop-color="#ff2a55" />
+                        <stop offset="65%" stop-color="#ff3f66" />
+                        <stop offset="85%" stop-color="#ff6b8b" />
+                        <stop offset="100%" stop-color="#ffa6b4" />
+                    </radialGradient>
+                    <g id="seed">
+                        <path d="M 0,-5 C -4,-1 -4,4 0,6 C 4,4 4,-1 0,-5 Z" fill="#111" />
+                        <ellipse cx="-1" cy="-1" rx="0.8" ry="2" fill="#fff" opacity="0.4" transform="rotate(-20)" />
+                    </g>
+                </defs>
+            `;
+
+            let slices = '';
+            for (let i = 0; i < NUM_SLICES; i++) {
+                const val = stateArray[i];
+                const rotation = i * 60 - 90;
+                // 中心为 0,0，半径 150
+                // 60度弧线: M 0,0 L 150,0 A 150,150 0 0,1 75,129.9 Z
+                const rindPath = `M 0,0 L 150,0 A 150,150 0 0,1 75,129.9 Z`;
+                const whitePath = `M 0,0 L 142,0 A 142,142 0 0,1 71,122.97 Z`;
+                const fleshPath = `M 0,0 L 132,0 A 132,132 0 0,1 66,114.31 Z`;
+
+                // 瓜子排布(极坐标转直角坐标)，基础角度30度为中轴
+                const seedsInfo = getSeedLayout(val);
+                let seedsSVG = '';
+                seedsInfo.forEach(s => {
+                    const r = s[0];
+                    const a = s[1] * Math.PI / 180;
+                    const x = r * Math.cos(a);
+                    const y = r * Math.sin(a);
+                    // 瓜子尖端朝向圆心，即旋转 (a - 90) 度
+                    seedsSVG += `<use href="#seed" transform="translate(${x}, ${y}) rotate(${s[1] - 90})" />`;
+                });
+
+                const interactionId = isInteractive ? `id="slice-${i}"` : '';
+                
+                slices += `
+                    <g ${interactionId} class="${isInteractive ? 'slice-highlight' : ''}" transform="rotate(${rotation})">
+                        <path d="${rindPath}" fill="#166534" stroke="#064e3b" stroke-width="1"/>
+                        <path d="${whitePath}" fill="#e6ffc7" />
+                        <path d="${fleshPath}" fill="url(#fleshGrad)" />
+                        <line x1="0" y1="0" x2="150" y2="0" stroke="rgba(0,0,0,0.15)" stroke-width="1.5" />
+                        ${seedsSVG}
+                    </g>
+                `;
+            }
+
+            return `
+                <svg viewBox="-160 -160 320 320" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:100%;">
+                    ${defs}
+                    ${slices}
+                    <circle cx="0" cy="0" r="4" fill="#064e3b" />
+                </svg>
+            `;
+        }
+
+        // 根据数值(1-6)返回瓜子的[半径, 角度]数组
+        function getSeedLayout(val) {
+            switch(val) {
+                case 1: return [[85, 30]];
+                case 2: return [[65, 30], [105, 30]];
+                case 3: return [[70, 20], [70, 40], [110, 30]];
+                case 4: return [[65, 18], [65, 42], [105, 18], [105, 42]];
+                case 5: return [[60, 30], [85, 15], [85, 45], [110, 20], [110, 40]];
+                case 6: return [[55, 16], [55, 44], [85, 25], [85, 35], [115, 16], [115, 44]];
+                default: return [];
+            }
+        }
+
+        function initGame() {
+            // 生成 1-6 的目标图案
+            targetState = [1, 2, 3, 4, 5, 6].sort(() => Math.random() - 0.5);
+            
+            // 深拷贝并打乱生成当前交互图案
+            currentState = [...targetState];
+            
+            // 模拟 15 次随机合法交换打乱
+            for(let k=0; k<15; k++){
+                let i = Math.floor(Math.random() * 6);
+                let j = Math.floor(Math.random() * 6);
+                if (i !== j) performSwapLogic(currentState, i, j);
+            }
+
+            // 防止一开局就直接赢了
+            if (currentState.join(',') === targetState.join(',')) {
+                performSwapLogic(currentState, 0, 1); 
+            }
+
+            document.getElementById('target-svg').innerHTML = generateWatermelonDisk(targetState, false);
+            updateMainDisk();
+        }
+
+        function updateMainDisk() {
+            document.getElementById('main-svg').innerHTML = generateWatermelonDisk(currentState, true);
+        }
+
+        // 纯逻辑置换：基于同余算术的位移与数值改变
+        function performSwapLogic(arr, idx1, idx2) {
+            if (idx1 === idx2) return;
+            
+            // 计算有向最短距离 d (从 idx1 到 idx2)
+            let diff = idx2 - idx1;
+            let d;
+            if (Math.abs(diff) <= 3) {
+                d = diff;
+            } else {
+                d = diff > 0 ? diff - 6 : diff + 6;
+            }
+
+            let valA = arr[idx1];
+            let valB = arr[idx2];
+
+            // 新数值计算
+            let newValA = ((valA - 1 + d % 6 + 6) % 6) + 1;
+            let newValB = ((valB - 1 - d % 6 + 6) % 6) + 1;
+
+            arr[idx2] = newValA; // A落入B的位置
+            arr[idx1] = newValB; // B落入A的位置
+        }
+
+        function checkWin() {
+            if (currentState.join(',') === targetState.join(',')) {
+                playWin();
+                setTimeout(() => {
+                    alert("🍉 恭喜！完美复原标准图案！");
+                    initGame();
+                }, 300);
+            }
+        }
+
+
+        // --- 触摸与追踪线渲染系统 ---
+        const canvas = document.getElementById('touch-canvas');
+        const ctx = canvas.getContext('2d');
+        const interactionZone = document.getElementById('interaction-zone');
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        let isDragging = false;
+        let startIndex = -1;
+        let startPoint = {x: 0, y: 0};
+        let currentHoverIndex = -1;
+
+        // 根据屏幕坐标计算命中哪个切片(0-5)
+        function getSliceIndexFromTouch(clientX, clientY) {
+            const rect = interactionZone.getBoundingClientRect();
+            // 圆心在屏幕上的坐标
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            
+            const dx = clientX - cx;
+            const dy = clientY - cy;
+            
+            // 判断是否在圆内 (半径 150 * CSS缩放)
+            const r2 = dx*dx + dy*dy;
+            const maxR = rect.width / 2;
+            if (r2 > maxR * maxR) return -1;
+
+            // atan2 的角度范围是 -180 到 180，以 3点钟方向为0，顺时针为正
+            let angleDeg = Math.atan2(dy, dx) * 180 / Math.PI;
+            
+            // 我们在视觉上让 index 0 在正上方 (-90度开始，到 -30度)。
+            // 补偿角度，把 12点方向转到 0度起始线：
+            let adjusted = (angleDeg + 90) % 360;
+            if (adjusted < 0) adjusted += 360;
+
+            return Math.floor(adjusted / 60);
+        }
+
+        function setSliceHighlight(index, active) {
+            if (index < 0 || index > 5) return;
+            const el = document.getElementById(`slice-${index}`);
+            if (el) {
+                if (active) el.classList.add('slice-active');
+                else el.classList.remove('slice-active');
+            }
+        }
+
+        interactionZone.addEventListener('touchstart', (e) => {
+            // 初始化音频上下文机制（防浏览器限制）
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            
+            e.preventDefault(); 
+            const touch = e.touches[0];
+            const idx = getSliceIndexFromTouch(touch.clientX, touch.clientY);
+            
+            if (idx !== -1) {
+                playTap();
+                isDragging = true;
+                startIndex = idx;
+                currentHoverIndex = idx;
+                setSliceHighlight(idx, true);
+
+                startPoint = { x: touch.clientX, y: touch.clientY };
+                
+                // 绘制起点特效
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.beginPath();
+                ctx.arc(startPoint.x, startPoint.y, 8, 0, Math.PI*2);
+                ctx.fillStyle = "rgba(16, 185, 129, 0.8)";
+                ctx.fill();
+            }
+        }, {passive: false});
+
+        interactionZone.addEventListener('touchmove', (e) => {
+            if (!isDragging) return;
+            e.preventDefault();
+            
+            const touch = e.touches[0];
+            const idx = getSliceIndexFromTouch(touch.clientX, touch.clientY);
+            
+            // 更新轨迹线
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // 起点发光球
+            ctx.beginPath();
+            ctx.arc(startPoint.x, startPoint.y, 6, 0, Math.PI*2);
+            ctx.fillStyle = "rgba(16, 185, 129, 0.5)";
+            ctx.fill();
+
+            // 发光连接线
+            ctx.beginPath();
+            ctx.moveTo(startPoint.x, startPoint.y);
+            ctx.lineTo(touch.clientX, touch.clientY);
+            ctx.strokeStyle = "rgba(110, 231, 183, 0.8)";
+            ctx.lineWidth = 4;
+            ctx.lineCap = "round";
+            ctx.stroke();
+            
+            // 终点发光球
+            ctx.beginPath();
+            ctx.arc(touch.clientX, touch.clientY, 8, 0, Math.PI*2);
+            ctx.fillStyle = "#10b981";
+            ctx.fill();
+
+            // 更新高亮反馈
+            if (idx !== currentHoverIndex) {
+                if (currentHoverIndex !== startIndex) setSliceHighlight(currentHoverIndex, false);
+                if (idx !== -1 && idx !== startIndex) setSliceHighlight(idx, true);
+                currentHoverIndex = idx;
+            }
+        }, {passive: false});
+
+        interactionZone.addEventListener('touchend', (e) => {
+            if (!isDragging) return;
+            isDragging = false;
+            ctx.clearRect(0, 0, canvas.width, canvas.height); // 清除连线
+
+            // 恢复所有高亮
+            setSliceHighlight(startIndex, false);
+            if (currentHoverIndex !== -1) setSliceHighlight(currentHoverIndex, false);
+
+            if (currentHoverIndex !== -1 && currentHoverIndex !== startIndex) {
+                // 触发交换与改变
+                performSwapLogic(currentState, startIndex, currentHoverIndex);
+                playSwap();
+                updateMainDisk();
+                
+                // 给渲染留一点点空隙，再判断胜利
+                setTimeout(checkWin, 50);
+            }
+        });
+
+        // 取消事件 (如手指滑出屏幕)
+        interactionZone.addEventListener('touchcancel', () => {
+            isDragging = false;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            setSliceHighlight(startIndex, false);
+            setSliceHighlight(currentHoverIndex, false);
+        });
+
+        // 启动
+        initGame();
+    </script>
+</body>
+</html>
